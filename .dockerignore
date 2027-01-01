@@ -5,10 +5,8 @@ __pycache__/
 
 .vscode/
 
-paper/
-
+fvs-test/experiments/
+tla/specs/tla2tools.jar
 tla/results/
-
-langgraph-fvs-test/experiment sample data/
 
 .env

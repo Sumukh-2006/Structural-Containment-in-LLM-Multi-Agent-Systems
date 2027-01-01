@@ -30,6 +30,7 @@ The repository contains:
 │   ├── enterprise_topology.py
 │   ├── enterprise_prompts.py
 │   ├── fvs_analysis.py
+│   ├── experiment_config.json
 │   ├── requirements.txt
 │   ├── datasets/
 │   └── precomputed_results/
@@ -51,7 +52,7 @@ The repository contains:
 ├── .dockerignore
 ├── .gitignore
 ├── LICENSE
-└── README.md
+└── readme.md
 ```
 
 ---
@@ -165,7 +166,7 @@ Verification is performed over multiple representative enterprise trust graph to
 
 `fvs-test/precomputed_results/` contains the output of a full evaluation run, saved so results can be inspected without re-running the simulation.
 
-This is the complete 2,000-run evaluation (10 workflow families × 10 containment policies, seed `42`) that the paper's tables and figures are drawn from — specifically Table 9 and Figs. 1–10. Re-running `experiment_runner.py` with the same seed will reproduce these results exactly.
+This is the complete 2,000-run evaluation (10 workflow families × 10 containment policies, seed `42`) that the paper's tables and figures are drawn from — specifically Table 9 and Figs. 1–10. Re-running `experiment_runner.py` with the same seed gives the same results every time, apart from run times. They differ slightly from the saved ones: the saved run predates a fix that made the choice between equally small feedback vertex sets repeatable. This affects only Runtime FVS and Random Revocation. The saved run also groups the largest SCC sizes more finely.
 
 If you just want to inspect results, use this directory directly. If you want to verify reproducibility, delete or ignore it and follow the steps in [Running the Empirical Evaluation Manually](#running-the-empirical-evaluation-manually).
 
@@ -184,10 +185,16 @@ If you just want to inspect results, use this directory directly. If you want to
 
 ```bash
 docker build -t structural-containment-llm-mas .
-docker run --rm structural-containment-llm-mas
+docker run --rm -v "${PWD}/fvs-test/experiments:/app/fvs-test/experiments" structural-containment-llm-mas
 ```
 
-This runs the full empirical pipeline end-to-end inside a reproducible container and is the recommended path for artifact evaluation.
+This runs the full empirical pipeline end-to-end inside a reproducible container and is the recommended path for artifact evaluation. Results are saved in `fvs-test/experiments/exp_NNN/`. For a shorter trial, lower `runs` in `fvs-test/experiment_config.json` before building.
+
+The same image runs the formal verification:
+
+```bash
+docker run --rm structural-containment-llm-mas python tla/specs/run_tlc_experiments.py
+```
 
 ---
 
@@ -215,13 +222,13 @@ cd tla/specs
 python run_tlc_experiments.py
 ```
 
-or run TLC manually:
+The first run downloads the TLC model checker (`tla2tools.jar`, 1.8.0) into `tla/specs/`. After that you can also run TLC manually:
 
 ```bash
 java -cp tla2tools.jar tlc2.TLC RuntimeFVS.tla
 ```
 
-Generated outputs:
+Generated outputs, in `tla/results/`:
 
 ```
 formal_verification_results.csv
@@ -237,7 +244,7 @@ formal_verification_summary.md
 3. Execute the TLA+ verification suite (`tla/specs/run_tlc_experiments.py`).
 4. Compare generated outputs against the paper's reported tables (Tables 6, 9) and figures (Figs. 1–10).
 
-All experiments use fixed random seed `42` for full reproducibility. See [Pre-computed Results](#pre-computed-results) if you'd rather inspect saved output than regenerate it.
+All experiments use fixed random seed `42`, so repeated runs give the same results, apart from run times. See [Pre-computed Results](#pre-computed-results) if you'd rather inspect saved output than regenerate it.
 
 ---
 
