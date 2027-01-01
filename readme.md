@@ -64,10 +64,11 @@ In graph terms, the set of agents to cut is a *feedback vertex set*, computed on
 git clone https://github.com/Sumukh-2006/Structural-Containment-in-LLM-Multi-Agent-Systems.git
 cd Structural-Containment-in-LLM-Multi-Agent-Systems
 docker build -t agent-containment .
-docker run --rm agent-containment
+docker run --rm -v "${PWD}/fvs-test/experiments:/app/fvs-test/experiments" agent-containment   # the full experiment
+docker run --rm agent-containment python tla/specs/run_tlc_experiments.py                       # the TLA+ checks, a few seconds
 ```
 
-No GPU needed. To run without Docker, or to run the TLA+ checks, see the [technical guide](docs/GUIDE.md). Saved results are in [`precomputed_results/`](fvs-test/precomputed_results).
+The experiment repeats all 2,000 runs (about 20 minutes) and saves its tables and charts in `fvs-test/experiments/`. No GPU needed. To run without Docker, see the [technical guide](docs/GUIDE.md). Saved results are in [`precomputed_results/`](fvs-test/precomputed_results).
 
 ## Who built it
 

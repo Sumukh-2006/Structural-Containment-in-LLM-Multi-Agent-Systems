@@ -28,3 +28,7 @@ Thumbs.db
 
 # Jupyter
 .ipynb_checkpoints/
+
+# Downloaded by tla/specs/run_tlc_experiments.py
+tla2tools.jar
+tla2tools.part

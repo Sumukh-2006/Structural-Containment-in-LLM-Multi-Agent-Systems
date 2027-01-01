@@ -53,6 +53,7 @@ COMPROMISED_NODES = NODES
 TOPOLOGIES = ["enterprise_departmental_workflow"]
 TOPOLOGY_TRACE_IDS = {"enterprise_departmental_workflow": "A"}
 EXPECTED_TOPOLOGY_TAU: dict[str, int] = {}
+print("Searching the full network for its smallest loop-breaking set. This takes a few minutes...", flush=True)
 STATIC_TAU, STATIC_FVS = compute_fvs(ENTERPRISE_GRAPH)
 
 
@@ -2763,6 +2764,8 @@ def run_experiment() -> tuple[str, Path, pd.DataFrame]:
     policy_records = {p: [] for p in policy_names}
     records = []
     for run_idx in range(runs):
+        if run_idx % 100 == 0:
+            print(f"Run {run_idx + 1} of {runs}...", flush=True)
         prompt_number = (run_idx % num_prompts) + 1
         row = prompts_df.iloc[prompt_number - 1]
         prompt = row["Prompt"]

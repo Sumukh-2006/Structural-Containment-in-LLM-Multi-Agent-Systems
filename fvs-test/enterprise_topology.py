@@ -1125,7 +1125,8 @@ def build_enterprise_runtime_trust_graph(
     runtime_graph.graph["prompt_type"] = classify_prompt(prompt)
     runtime_graph.graph["department_route"] = route
     
-    for node in active_nodes:
+    # Sorted, because set order changes between Python sessions and decides ties between equal FVS choices.
+    for node in sorted(active_nodes):
         if node in static_graph:
             runtime_graph.add_node(node, **static_graph.nodes[node])
             

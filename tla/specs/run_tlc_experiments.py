@@ -1,7 +1,10 @@
-import subprocess
 import re
-import os
+import shutil
+import subprocess
+import sys
 import time
+import urllib.request
+from pathlib import Path
 
 # Configurations to verify
 configs = [
@@ -51,9 +54,27 @@ configs = [
     },
 ]
 
-# Paths (using relative paths for TLA execution as requested)
-cwd = r"c:\PDocuments\ccbd\TLA\runtime_fvs_tla\specs"
-cfg_file = os.path.join(cwd, "RuntimeFVS.cfg")
+# Paths are relative to this file, so the script runs from any folder
+cwd = Path(__file__).resolve().parent
+results_dir = cwd.parent / "results"
+cfg_file = cwd / "RuntimeFVS.cfg"
+jar_file = cwd / "tla2tools.jar"
+
+# The older stable release (1.7.4) does not finish on this specification
+JAR_URL = "https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar"
+
+if shutil.which("java") is None:
+    sys.exit("Java 11 or newer is needed to run TLC, and none was found.")
+
+if not jar_file.exists():
+    print(f"Downloading the TLC model checker from {JAR_URL}...")
+    partial = jar_file.with_suffix(".part")
+    try:
+        with urllib.request.urlopen(JAR_URL, timeout=60) as response, open(partial, "wb") as f:
+            shutil.copyfileobj(response, f)
+    except OSError as error:
+        sys.exit(f"Download failed ({error}). Save the file from that address as {jar_file} and try again.")
+    partial.replace(jar_file)
 
 # Results collection
 results = []
@@ -93,7 +114,7 @@ PROPERTIES
     EventualContainment
     Termination
 """
-    with open(cfg_file, "w") as f:
+    with open(cfg_file, "w", encoding="utf-8") as f:
         f.write(cfg_content)
         
     # 2. Run TLC using relative classpath
@@ -112,7 +133,7 @@ PROPERTIES
     states_gen = 0
     distinct_states = 0
     depth = 0
-    status = "SUCCESS"
+    status = "FAILED"  # until TLC says otherwise
     deadlock = "NO"
     
     # Parse generated/distinct states
@@ -129,10 +150,10 @@ PROPERTIES
     # Parse status
     if "Model checking completed. No error has been found" in output:
         status = "SUCCESS"
-    elif "Error:" in output or "Fatal error" in output:
-        status = "FAILED"
+    else:
         if "deadlock" in output.lower():
             deadlock = "YES"
+        print(output)
             
     # Parse memory
     heap_match = re.search(r"with (\d+MB) heap", output)
@@ -153,17 +174,23 @@ PROPERTIES
         "deadlock": deadlock
     })
 
+# The summary below states that every property passed, so it is only written when that is true
+failed = [r["topology"] for r in results if r["status"] != "SUCCESS"]
+if failed:
+    sys.exit(f"Verification failed for {', '.join(failed)}. No results were written.")
+
 # 4. Generate CSV
-csv_path = r"C:\Users\shash\.gemini\antigravity\brain\41989478-8ecd-4419-b4f8-baadd169228d\formal_verification_results.csv"
+results_dir.mkdir(exist_ok=True)
+csv_path = results_dir / "formal_verification_results.csv"
 print(f"Writing CSV results to {csv_path}...")
-with open(csv_path, "w") as f:
+with open(csv_path, "w", encoding="utf-8") as f:
     f.write("Topology,Description,Tau,SCC Count,Largest SCC Size,Distinct States,Total States,Diameter,Runtime,Verification Status\n")
     for r in results:
         status_str = "SUCCESS" if r["status"] == "SUCCESS" else "FAILED"
         f.write(f"{r['topology']},{r['desc']},{r['tau']},{r['scc_count']},{r['largest_scc']},{r['distinct_states']},{r['states_gen']},{r['depth']},{r['runtime']},{status_str}\n")
 
 # 5. Generate Markdown
-md_path = r"C:\Users\shash\.gemini\antigravity\brain\41989478-8ecd-4419-b4f8-baadd169228d\formal_verification_summary.md"
+md_path = results_dir / "formal_verification_summary.md"
 print(f"Writing Markdown summary to {md_path}...")
 
 explanation_text = """
@@ -396,7 +423,7 @@ The specification utilizes bounded reachability operators unrolled to 10 steps (
 Exhaustive model checking under TLC has verified that for every reachable execution state of all Representative Topology abstractions (Topologies A, B, C, and D), the Runtime FVS Containment Protocol successfully satisfies **Protocol Safety**, **Boundary Isolation**, **Symbolic Cycle Elimination**, **Eventual Containment**, and **Protocol Termination**.
 """
 
-with open(md_path, "w") as f:
+with open(md_path, "w", encoding="utf-8") as f:
     f.write(md_content)
 
 print("Automation finished successfully.")
